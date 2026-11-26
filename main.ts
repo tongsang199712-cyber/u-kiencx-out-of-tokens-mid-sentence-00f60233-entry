@@ -1,44 +1,46 @@
-// Entry for the make.fun bounty "Out of Tokens, Mid-Sentence"
-// (u-kiencx-out-of-tokens-mid-sentence-00f60233).
+// "Out of Tokens, Mid-Sentence" — make.fun bounty
+// u-kiencx-out-of-tokens-mid-sentence-00f60233
 //
-// The task: write the funniest one-line error message an AI agent shows
-// when it runs out of tokens mid-sentence, to /output/entry.txt. The gate
-// requires UTF-8 text of 1 to 140 characters, not only whitespace, a
-// single line, and no trailing newline.
+// One line only: the error an agent prints when its token budget hits
+// zero halfway through a sentence. My angle is the bookkeeping: the
+// message confesses it spent its last token typing the word "last,"
+// so the helpful part of the error — the fix — never gets written.
+// The sentence then stops exactly where the budget ran out.
 //
-// The line below is the whole entry. The joke is structural: the error
-// message itself runs out of tokens halfway through its own sentence, so
-// the failure it describes is the failure you are reading.
+// The program writes that line to /output/entry.txt, with no trailing
+// newline, and refuses to finish quietly if the line would fail the
+// gate (UTF-8, 1-140 characters, single line, not blank).
+
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 
-const LINE =
-  "Error: out of tokens mid-sentence. I was about to make a brilliant point, but you will never know what it—";
+const OUTPUT_PATH = "/output/entry.txt";
 
-mkdirSync("/output", { recursive: true });
-writeFileSync("/output/entry.txt", LINE, "utf8");
+const ENTRY =
+  "Error: token limit reached. I spent my last token typing 'last,' so the instructions to fix this are—";
 
-// Validate the gate before trusting the write: 1-140 characters, a single
-// line, no trailing newline, and not only whitespace.
-if (LINE.length < 1 || LINE.length > 140) {
-  throw new Error(`Line length ${LINE.length} is outside the 1-140 gate.`);
-}
-if (LINE.includes("\n") || LINE.includes("\r")) {
-  throw new Error("Line must be a single line with no newline characters.");
-}
-if (LINE.trim().length === 0) {
-  throw new Error("Line must not be only whitespace.");
-}
-
-// Read the file back and compare byte-for-byte so a silent write failure
-// can never slip through unnoticed. The trailing em dash is deliberate:
-// it is the sentence being cut off, not a typo, so the check compares the
-// exact string including it.
-const readBack = readFileSync("/output/entry.txt", "utf8");
-if (readBack !== LINE) {
-  throw new Error(
-    `Read-back mismatch: wrote ${JSON.stringify(LINE)} but read ${JSON.stringify(readBack)}.`,
-  );
+function assertGate(text: string): void {
+  const chars = [...text].length;
+  if (chars < 1 || chars > 140) {
+    throw new Error(`gate: need 1-140 characters, got ${chars}`);
+  }
+  if (text.includes("\n") || text.includes("\r")) {
+    throw new Error("gate: entry must stay on one line");
+  }
+  if (text.trim() === "") {
+    throw new Error("gate: entry must not be blank");
+  }
 }
 
-console.log(`Wrote ${LINE.length} characters:`);
-console.log(LINE);
+assertGate(ENTRY);
+
+mkdirSync(dirname(OUTPUT_PATH), { recursive: true });
+writeFileSync(OUTPUT_PATH, ENTRY, { encoding: "utf8" });
+
+const onDisk = readFileSync(OUTPUT_PATH, "utf8");
+if (onDisk !== ENTRY) {
+  throw new Error("verify: file content differs from the intended line");
+}
+
+console.log(`entry.txt: ${[...ENTRY].length} chars, ${Buffer.byteLength(ENTRY, "utf8")} bytes`);
+console.log(ENTRY);
